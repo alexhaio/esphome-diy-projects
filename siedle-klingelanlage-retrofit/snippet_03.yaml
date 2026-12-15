@@ -1,0 +1,28 @@
+/* openHAB-JS: Siedle Klingel-Event mit Telegram Snapshot & Button */
+rules.JSRule({
+  name: "Siedle Türklingel Event",
+  description: "Sendet Kamerabild & Türöffner-Button bei Klingeln",
+  triggers: [triggers.ItemStateChangeTrigger("Siedle_Klingelsignal", "OFF", "ON")],
+  execute: () => {
+    const telegramAction = actions.get("telegram", "telegram:telegramBot:home");
+    const camSnapshotUrl = "http://192.168.1.61:8081/snapshot.jpg";
+    
+    // Telegram-Nachricht mit Inline-Tastatur
+    telegramAction.sendTelegramPhoto(
+      camSnapshotUrl,
+      "🔔 Jemand steht vor der Haustür!",
+      "Tür öffnen=door_open_cmd;Licht an=light_on_cmd"
+    );
+  }
+});
+
+/* Regel für den Callback des Telegram-Buttons */
+rules.JSRule({
+  name: "Telegram Türöffner Callback",
+  triggers: [triggers.ItemStateChangeTrigger("Telegram_Reply_Id", "door_open_cmd")],
+  execute: () => {
+    // Schaltet das Türöffner-Relais über MQTT
+    items.getItem("Siedle_Tueroeffner").sendCommand("ON");
+    actions.get("telegram", "telegram:telegramBot:home").sendTelegram("Haustür wurde für 2 Sekunden entriegelt.");
+  }
+});

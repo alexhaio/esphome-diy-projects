@@ -1,0 +1,138 @@
+#**************************************************************
+#* SmartHome ESP8266 Sensorik-Kern
+#* LOLIN(WEMOS) D1 R2 & Mini
+#* https://polluxlabs.net/esp8266-projekte/dein-eigener-esp8266-web-server/
+#* https://www.mikrocontroller.net/articles/I2C_als_Hausbus
+#**************************************************************
+#*Additional Boards: http://arduino.esp8266.com/stable/package_esp8266com_index.json
+#*
+#* ESP -- Sensor
+#* 
+#*  TX1 -- 
+#*  RX0 -- 
+#*  D1  -- SCL
+#*  D2  -- SDA
+#*  D3  -- 
+#*  D4  -- Resistor 2k2 -- TIP122 (left, ST)
+#*  GND -- TIP122 (right, G)
+#*  5V  -- 
+#*  
+#*  RST -- 
+#*  A0  -- [Free to use] [3V3-Level]
+#*  D0  -- [Free to use] [3V3-Level]
+#*  D5  -- 
+#*  D6  -- 
+#*  D7  -- 
+#*  D8  -- 
+#*  3V3 -- 
+#*
+#*  TIP122 middle: GND of Fans;   V5 direct to VIN of Fans
+#**************************************************************/
+
+esphome:
+  name: esp-radiator-booster
+
+esp8266:
+  board: d1_mini
+  #board: nodemcuv2
+
+# Enable logging
+logger:
+  tx_buffer_size: 256
+  #level: NONE
+  #level: VERBOSE
+
+web_server:
+  port: 80
+
+ota:
+#  password: ""
+
+wifi:
+  networks:
+  - ssid: "XXXXXX"
+    password: "XXXXXX"
+  domain: ".rlyeh"
+  reboot_timeout: 2min
+  fast_connect: true
+  power_save_mode: light
+
+
+#https://esphome.io/components/i2c/
+i2c:
+  id: i2c_main
+  scl: D1
+  sda: D2
+  scan: true
+  frequency: 20kHz
+
+sensor:
+  - platform: uptime
+    id: uptime_id
+    name: "Uptime"
+    update_interval: 15s
+      
+  #BME/P280
+  #https://esphome.io/components/sensor/bme280/
+  - platform: bme280
+    i2c_id: i2c_main
+    temperature:
+      name: "BME-T"
+      id: bme280_0_temperature
+      oversampling: 8x
+      filters:
+        - filter_out: NaN
+    pressure:
+      name: "BME-P"
+      id: bme280_0_pressure
+      filters:
+        - filter_out: NaN
+    humidity:
+      name: "BME-H"
+      id: bme280_0_humidity
+      filters:
+        - filter_out: NaN
+    address: 0x76
+    update_interval: 30s
+  - platform: template
+    name: "Dew Point"
+    id: bme280_0_dewpoint
+    lambda: |-
+      return (243.5*(log(id(bme280_0_humidity).state/100)+((17.67*id(bme280_0_temperature).state)/
+      (243.5+id(bme280_0_temperature).state)))/(17.67-log(id(bme280_0_humidity).state/100)-
+      ((17.67*id(bme280_0_temperature).state)/(243.5+id(bme280_0_temperature).state))));
+    unit_of_measurement: °C
+    icon: 'mdi:thermometer-alert'
+    filters:
+      - filter_out: NaN
+
+
+button:
+  #https://esphome.io/components/button/restart/
+  - platform: restart
+    name: "Restart"
+    
+switch:
+  #Digital Pins
+  - platform: gpio
+    id: gpio_d4
+    name: "Fans"
+    pin: D4
+
+
+interval:
+  - interval: 30s
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(bme280_0_temperature).state > 30.0;
+          then:
+            - switch.turn_on: gpio_d4
+          else:
+            - if:
+                condition:
+                  lambda: |-
+                    return id(bme280_0_temperature).state < 25.0;
+                then:
+                  - switch.turn_off: gpio_d4

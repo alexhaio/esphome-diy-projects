@@ -1,0 +1,56 @@
+# -------------------------------------------------------------
+# Siedle Klingelanlage - ESPHome Pin- & Schaltkonfiguration
+# -------------------------------------------------------------
+switch:
+  # 1. Klingel aktivieren / Stummschaltung
+  - platform: gpio
+    pin:
+      number: GPIO2
+      inverted: true
+      mode: OUTPUT
+    name: "Siedle Klingel Aktiv"
+    id: siedle_bell_enable
+    restore_mode: ALWAYS_ON
+
+  # 2. Türöffner (Tast-Impuls)
+  - platform: gpio
+    pin: GPIO18
+    name: "Siedle Türöffner"
+    id: door_opener
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - delay: 2000ms
+      - switch.turn_off: door_opener
+
+  # 3. Flur- / Treppenhauslicht
+  - platform: gpio
+    pin: GPIO27
+    name: "Siedle Flurlicht"
+    id: stair_light
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - delay: 1000ms
+      - switch.turn_off: stair_light
+
+binary_sensor:
+  # 4. Klingelsignal-Erkennung mit Entprellung
+  - platform: gpio
+    pin:
+      number: GPIO23
+      mode: INPUT
+      pulldown: true
+    name: "Siedle Klingelsignal"
+    id: siedle_ring
+    filters:
+      # Hält den Klingelstatus 5 Sekunden stabil aktiv
+      - delayed_off: 5s
+    on_press:
+      - logger.log: "Es hat an der Haustür geklingelt!"
+
+# Kaltstart-Schutz: Verhindert Relais-Klicken beim Booten
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - delay: 3s
+      - switch.turn_on: siedle_bell_enable

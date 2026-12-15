@@ -1,0 +1,23 @@
+# -------------------------------------------------------------
+# Siedle I2S-Audio-Bus (Internal ADC & DAC)
+# -------------------------------------------------------------
+i2s_audio:
+  - id: i2s_in
+  - id: i2s_out
+
+# Mikrofon über internen ADC (16 kHz Sprachqualität)
+microphone:
+  - platform: i2s_audio
+    id: siedle_mic
+    i2s_audio_id: i2s_in
+    adc_pin: GPIO32
+    sample_rate: 16000
+    
+# Lautsprecher über internen DAC (Linker Kanal = GPIO26)
+media_player:
+  - platform: i2s_audio
+    id: siedle_speaker
+    name: "Siedle Gegensprechanlage Speaker"
+    i2s_audio_id: i2s_out
+    dac_type: internal
+    mode: left # ESP32 DAC: 'left' = GPIO26, 'right' = GPIO25

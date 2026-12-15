@@ -1,0 +1,13 @@
+if (!x["volume"].isNull()) {
+  float vol = x["volume"];
+  auto vol_call = id(chime_speaker_mp).make_call();
+  vol_call.set_volume(vol / 100.0f);
+  vol_call.perform();
+}
+
+if (x["play_url"]) {
+  const char* url = x["play_url"];
+  auto call = id(chime_speaker_mp).make_call();
+  call.set_media_url(url);
+  call.perform();
+}
